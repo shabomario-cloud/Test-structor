@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CL01 – Övergripande (från dokumentet)</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#ffffff;--muted:#667085;--border:#e6e7ee;--brand:#2563eb;--ok:#16a34a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:#0f172a}
+  header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--border)}
+  .wrap{max-width:1100px;margin:0 auto;padding:14px 16px}
+  h1{font-size:clamp(20px,2vw,28px);margin:4px 0}
+  .sub{color:var(--muted);font-size:14px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+  input[type="search"],select,button,textarea{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;font:inherit}
+  button{cursor:pointer}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);padding:4px 8px;border-radius:999px;background:#fff;font-size:12px;color:var(--muted)}
+  .btn{background:var(--brand);color:#fff;border-color:#1747b9}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin:14px 0}
+  .section-header{padding:14px 16px;background:#f9fafb;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .section-title{font-weight:650}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:#fff;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:0}
+  .row-title{font-weight:600}
+  .muted{color:var(--muted)}
+  .ref{font-size:12px;color:var(--muted)}
+  details.info{margin-top:6px}
+  details.info>summary{list-style:none;cursor:pointer}
+  details.info>summary::-webkit-details-marker{display:none}
+  .note{width:100%;min-height:40px}
+  .sticky-actions{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px}
+  .fab{border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+  @media (max-width:700px){.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>CL01 – Övergripande</h1>
+    <div class="sub">Checklistans punkter är inlagda direkt från dokumentet (CL01). Klicka på ℹ️ för kort info.</div>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Sök kod eller kontrollpunkt…" />
+      <select id="filterSection"></select>
+      <button id="expandAll" class="pill">Visa all info</button>
+      <button id="collapseAll" class="pill">Dölj all info</button>
+      <span class="pill hide-sm"><input id="showDone" type="checkbox"> Visa endast klarmark.</span>
+      <button id="export" class="pill">Exportera JSON</button>
+      <input id="importInput" type="file" accept="application/json" style="display:none" />
+      <button id="importBtn" class="pill">Importera JSON</button>
+      <span id="stats" class="muted" aria-live="polite"></span>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+<div class="sticky-actions">
+  <button id="save" class="fab btn">Spara till webbläsaren</button>
+  <button id="clear" class="fab">Rensa sparat</button>
+</div>
+
+<script>
+// ======== DATA från dokumentet (CL01) =========
+const defaultData = [
+  {
+    section: "1. Förutsättningar",
+    items: [
+      {code:"1.01", title:"Säkerhetsklass", info:"Dokumentera vald säkerhetsklass för projektet.", ref:""},
+      {code:"1.02", title:"Konstruktionsklass, utförandeklass, exponeringsklasser", info:"Bekräfta och samordna aktuella klasser.", ref:""},
+      {code:"1.03", title:"Partiella säkerhetsfaktorer", info:"Kontrollera att korrekta partialkoefficienter används.", ref:""},
+      {code:"1.04", title:"Lastförutsättningar", info:"Redovisa antagna laster som ligger till grund för dimensionering.", ref:""},
+      {code:"1.05", title:"Toleranser", info:"Projekterings- och montagetoleranser klargjorda.", ref:""},
+      {code:"1.06", title:"Hänsyn till exceptionella dimensionerande tillstånd inkl. fortskridande ras", info:"Robusthet och alternativa lastvägar bedömda.", ref:""},
+      {code:"1.07", title:"Svanen krav", info:"Eventuella krav enligt Svanen kontrollerade.", ref:""}
+    ]
+  },
+  {
+    section: "2. Beräkningar",
+    items: [
+      {header:"2.1 Laster & lastnedräkning"},
+      {code:"2.1.01", title:"Lastförutsättningar", info:"Underlag för lastkombinationer och värden.", ref:""},
+      {code:"2.1.02", title:"Areor framtagna för hand", info:"Manuell lastnedräkning kontrollerad.", ref:""},
+      {code:"2.1.03", title:"Areor med hjälp av FEM‑program", info:"FEM‑modell, randvillkor och kombinationer verifierade.", ref:""},
+      {code:"2.1.04", title:"Påkörningslaster beaktade", info:"Påkörningslaster för t.ex. garage/lastzoner utredda.", ref:""},
+      {code:"2.1.05", title:"Dynamiskt tillskott beaktat", info:"Svängningar/deformationer vid dynamik beaktade.", ref:""},
+      {code:"2.1.06", title:"Fordonslaster", info:"Dimensionering för fordonslaster där det är aktuellt.", ref:""},
+      {header:"2.2 Stabilitet"},
+      {code:"2.2.01", title:"Stabiliserande väggar", info:"Identifierade stabiliserande väggar/kärnor.", ref:""},
+      {code:"2.2.02", title:"Dilfog", info:"Behov och placering av dilatationsfogar bedömt.", ref:""},
+      {code:"2.2.03", title:"Tak – skivverkan", info:"Takskivverkan utredd och redovisad.", ref:""},
+      {code:"2.2.04", title:"Beaktande av horisontalkraft till följd av snedställning", info:"Horisontalkrafter från snedställning/montage beaktade.", ref:"Betonghandbok/Bygga med Prefab"},
+      {code:"2.2.05", title:"Horisontallastfördelning", info:"Fördelning mellan stabiliserande system redovisad.", ref:""},
+      {header:"2.3 Svängningar och deformationer"},
+      {code:"2.3.01", title:"Beaktande av egensvängning", info:"Komfortkrav, egenfrekvens och svängningskontroll.", ref:""},
+      {code:"2.3.02", title:"Hänsyn tagen till nedböjning", info:"Omedelbar och långtidsnedböjning beaktad.", ref:""},
+      {code:"2.3.03", title:"Andra ordningens effekter beaktade", info:"P‑Δ‑effekter och ramstabilitet.", ref:""},
+      {header:"2.4 Takstolar & takdetaljer"},
+      {code:"2.4.01", title:"Vinklar – lutningar", info:"Taklutningar enligt tätskiktskrav.", ref:""},
+      {code:"2.4.02", title:"Skivverkan i tak", info:"Förband/diagonaler och lastöverföring.", ref:""},
+      {code:"2.4.03", title:"Luftning", info:"Ventilationsprincip/luftspalter verifierade.", ref:""},
+      {code:"2.4.04", title:"Nedböjning – teleskopanslutningar", info:"Rörelseupptagande anslutningar planerade.", ref:""}
+    ]
+  },
+  {
+    section: "2.5 Isolering",
+    items: [
+      {code:"2.5.01", title:"Grund", info:"Isoleringslösning och köldbryggor i grund.", ref:""}
+    ]
+  }
+];
+
+// ======== STORAGE =========
+const STORAGE_KEY = "cl01_checklista_from_doc_v1";
+function loadData(){ const s=localStorage.getItem(STORAGE_KEY); try{ return s?JSON.parse(s):defaultData }catch(e){ return defaultData } }
+function saveData(d){ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)) }
+
+// ======== RENDER =========
+let data = loadData();
+const app = document.getElementById('app');
+const searchEl = document.getElementById('search');
+const filterSectionEl = document.getElementById('filterSection');
+const showDoneEl = document.getElementById('showDone');
+const statsEl = document.getElementById('stats');
+
+function buildFilters(){
+  filterSectionEl.innerHTML = "<option value=''>Alla avsnitt</option>";
+  data.forEach((sec,i)=>{
+    const o=document.createElement('option');o.value=i;o.textContent=sec.section;filterSectionEl.appendChild(o);
+  });
+}
+buildFilters();
+
+function setState(si, ii, st){ const it=data[si].items[ii]; it.state=st; }
+function render(){
+  app.innerHTML=""; let total=0, done=0;
+  data.forEach((sec, si)=>{
+    if(filterSectionEl.value!=="" && Number(filterSectionEl.value)!==si) return;
+    const card=document.createElement('section'); card.className='card';
+    card.innerHTML=`<div class="section-header"><div class="section-title">${sec.section}</div></div>`;
+    const table=document.createElement('table');
+    table.innerHTML=`
+      <thead><tr>
+        <th class="hide-sm">Kod</th><th>Kontrollpunkt</th><th class="hide-sm">Referens</th>
+        <th style="width:110px;">Status</th><th style="width:52px;">Info</th>
+      </tr></thead><tbody></tbody>`;
+    const tbody=table.querySelector('tbody');
+    sec.items.forEach((it, ii)=>{
+      if(it.header){
+        const trh=document.createElement('tr');
+        trh.innerHTML=`<td colspan="5"><span class="ref">${it.header}</span></td>`;
+        tbody.appendChild(trh); return;
+      }
+      const q=searchEl.value.trim().toLowerCase();
+      const match=!q || [it.code,it.title,it.info].join(" ").toLowerCase().includes(q);
+      if(!match) return;
+      const st=it.state||{ek:false,gr:false,done:false,note:""};
+      if(showDoneEl && showDoneEl.checked && !st.done) return;
+      total++;
+      const tr=document.createElement('tr');
+      tr.innerHTML=`
+        <td class="hide-sm">${it.code||""}</td>
+        <td><div class="row-title">${it.title}</div>${st.note?`<div class="ref">Anteckning: ${st.note}</div>`:""}</td>
+        <td class="hide-sm"><span class="ref">${it.ref||""}</span></td>
+        <td>
+          <label class="pill" style="margin-right:6px"><input type="checkbox" ${st.ek?"checked":""}/> EK</label>
+          <label class="pill"><input type="checkbox" ${st.gr?"checked":""}/> GR</label>
+          <div style="margin-top:6px"><label class="pill"><input type="checkbox" ${st.done?"checked":""}/> Klar</label></div>
+        </td>
+        <td style="text-align:center">
+          <details class="info">
+            <summary>ℹ️</summary>
+            <div class="ref" style="margin-top:6px">${it.info||"Ingen info"}</div>
+            <div style="margin-top:8px"><textarea class="note" placeholder="Anteckning…">${st.note||""}</textarea></div>
+          </details>
+        </td>`;
+      const [ekEl, grEl, doneEl] = tr.querySelectorAll('input[type=checkbox]');
+      ekEl.addEventListener('change', e=>{ setState(si, ii, {...st, ek:e.target.checked}); });
+      grEl.addEventListener('change', e=>{ setState(si, ii, {...st, gr:e.target.checked}); });
+      doneEl.addEventListener('change', e=>{ setState(si, ii, {...st, done:e.target.checked}); render(); });
+      tr.querySelector('textarea').addEventListener('input', e=>{ setState(si, ii, {...st, note:e.target.value}); });
+      if(st.done) done++;
+      tbody.appendChild(tr);
+    });
+    if(tbody.children.length){ card.appendChild(table); app.appendChild(card); }
+  });
+  statsEl.textContent = total ? `Visar ${done}/${total} klara` : "";
+}
+
+searchEl.addEventListener('input', render);
+filterSectionEl.addEventListener('change', render);
+showDoneEl && showDoneEl.addEventListener('change', render);
+document.getElementById('expandAll').addEventListener('click', ()=>{
+  document.querySelectorAll('details.info').forEach(d=>d.open=true);
+});
+document.getElementById('collapseAll').addEventListener('click', ()=>{
+  document.querySelectorAll('details.info').forEach(d=>d.open=false);
+});
+document.getElementById('save').addEventListener('click', ()=>{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); alert('Sparat lokalt.'); });
+document.getElementById('clear').addEventListener('click', ()=>{ if(confirm('Rensa sparat och läsa om?')){ localStorage.removeItem(STORAGE_KEY); location.reload(); }});
+document.getElementById('export').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='CL01_checklista.json'; a.click(); URL.revokeObjectURL(url);
+});
+document.getElementById('importBtn').addEventListener('click', ()=>document.getElementById('importInput').click());
+document.getElementById('importInput').addEventListener('change', e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ data=JSON.parse(r.result); render(); alert('Import klar!'); } catch(e){ alert('Kunde inte läsa JSON.'); } };
+  r.readAsText(f);
+});
+
+render();
+</script>
+</body>
+</html>
